@@ -145,8 +145,7 @@ const RUN: PCWSTR = windows::core::w!(r"Software\Microsoft\Windows\CurrentVersio
 const NAME: PCWSTR = windows::core::w!("Motiv");
 
 fn run_command() -> String {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-    format!("\"{exe}\" --tray")
+    format!("\"{}\" --tray", crate::install::home().display())
 }
 
 /// Starter et program med dette navnet med Windows?

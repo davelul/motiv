@@ -27,6 +27,7 @@ use windows_numerics::{Matrix3x2, Vector2};
 mod clip;
 mod explore;
 mod mood;
+mod tour;
 pub use explore::{Explore, Saved};
 pub use mood::{Placing, Trial};
 
@@ -206,6 +207,10 @@ pub enum Action {
     /// Avslutt, og start på nytt med vinduet åpent
     Restart,
     Autostart(bool),
+    /// Legg Motiv i Start-menyen, eller ta det bort
+    Menu(bool),
+    /// Siste steg i guiden
+    Settle { menu: bool, auto: bool },
     /// Åpne en side i nettleseren
     Open(String),
     /// Søk når brukeren har tatt en liten pause i skrivingen
@@ -244,6 +249,7 @@ pub struct View<'a> {
     pub infos: &'a [Info],
     pub thumbs: &'a mut HashMap<String, Thumb>,
     pub autostart: bool,
+    pub installed: bool,
     pub explore: &'a mut Explore,
     pub net: &'a mut Option<crate::net::Net>,
     pub clipper: &'a mut Option<crate::clip::Clipper>,
@@ -309,6 +315,7 @@ pub struct Ui {
     /// Utsnittet forhåndsvisningen skal holde seg i, og om den spiller
     pub trim: Option<(crate::engine::Trim, bool)>,
     pub placing: Placing,
+    pub tour: tour::Tour,
     /// Verdier som er i bevegelse
     moving: HashMap<u64, f32>,
     motion: bool,
@@ -412,7 +419,7 @@ impl Ui {
             Ok(Ui {
                 hwnd, fac, dw, rt: None, brush: None, formats: HashMap::new(), wordmark: None, font, dpi, base: dpi, two: false, right: 0.0, input: Input::default(), accent, on_accent,
                 id: 0, active: None, focus: None, show_focus: false, page: Page::Wallpapers, monitor: String::new(), single: false, trail: Trail::new(), confirm: None, in_field: false, scroll: [0.0; 2],
-                content: [0.0; 2], pane: 0, clip: None, hand: false, again: false, soon: false, actions: Vec::new(), sound: None, stage: None, trim: None, placing: Placing::default(),
+                content: [0.0; 2], pane: 0, clip: None, hand: false, again: false, soon: false, actions: Vec::new(), sound: None, stage: None, trim: None, placing: Placing::default(), tour: Default::default(),
                 moving: HashMap::new(), motion: true, allowed: windows_moves(), clock: Instant::now(), born: Instant::now(), dt: 0.0, way: 0.0, shift: 0.0,
             })
         }
@@ -928,27 +935,10 @@ impl Ui {
             self.monitor = v.monitors.iter().find(|m| m.primary).or(v.monitors.first()).map(|m| m.id.clone()).unwrap_or_default();
             self.single = false;
         }
-        if let Some(forward) = self.input.travel.take().filter(|_| !self.input.down) {
-            self.travel(forward, v);
-        }
-        const RAIL_W: f32 = 216.0;
-        self.rail(r(0.0, 0.0, RAIL_W, h), v);
-        let body = r(RAIL_W, 0.0, w - RAIL_W, h);
-        let away = self.glide(TURN, 0.0, 0.20, 0.01);
-        self.shift = (self.way * away * 18.0 * self.dpi / 96.0).round() * 96.0 / self.dpi;
-        self.move_by(self.shift);
-        match self.page {
-            Page::Wallpapers => self.wallpapers(body, v),
-            Page::Explore => self.explore(body, v),
-            Page::Weather => self.weather(body, v),
-            Page::Playback => self.playback(body, v),
-            Page::Saver => self.saver(body, v),
-            Page::System => self.system(body, v),
-        }
-        self.shift = 0.0;
-        self.move_by(0.0);
-        if away > 0.0 {
-            self.fill(body, 0.0, [BODY[0], BODY[1], BODY[2], away]);
+        if v.cfg.tour {
+            self.welcome(r(0.0, 0.0, w, h), v);
+        } else {
+            self.pages(w, h, v);
         }
         if let Some(Key::Tab(back)) = self.input.key {
             let n = self.id.max(1);
@@ -979,6 +969,32 @@ impl Ui {
             }
         }
         std::mem::take(&mut self.actions)
+    }
+
+    /// Menyen til venstre og siden du er på.
+    fn pages(&mut self, w: f32, h: f32, v: &mut View) {
+        if let Some(forward) = self.input.travel.take().filter(|_| !self.input.down) {
+            self.travel(forward, v);
+        }
+        const RAIL_W: f32 = 216.0;
+        self.rail(r(0.0, 0.0, RAIL_W, h), v);
+        let body = r(RAIL_W, 0.0, w - RAIL_W, h);
+        let away = self.glide(TURN, 0.0, 0.20, 0.01);
+        self.shift = (self.way * away * 18.0 * self.dpi / 96.0).round() * 96.0 / self.dpi;
+        self.move_by(self.shift);
+        match self.page {
+            Page::Wallpapers => self.wallpapers(body, v),
+            Page::Explore => self.explore(body, v),
+            Page::Weather => self.weather(body, v),
+            Page::Playback => self.playback(body, v),
+            Page::Saver => self.saver(body, v),
+            Page::System => self.system(body, v),
+        }
+        self.shift = 0.0;
+        self.move_by(0.0);
+        if away > 0.0 {
+            self.fill(body, 0.0, [BODY[0], BODY[1], BODY[2], away]);
+        }
     }
 
     /// Et steg tilbake eller fram, slik nettleseren gjør det.
@@ -1696,6 +1712,10 @@ impl Ui {
         if self.row_toggle(x, &mut y, w, t!("Start med Windows", "Start with Windows"), t!("Starter skjult, bare med ikon i systemstatusfeltet.", "Starts hidden, with only an icon in the notification area."), &mut auto) {
             self.actions.push(Action::Autostart(auto));
         }
+        let mut menu = v.installed;
+        if self.row_toggle(x, &mut y, w, t!("I Start-menyen", "In the Start menu"), t!("Motiv ligger da fast i programmappen din.", "Motiv then stays in your programs folder."), &mut menu) {
+            self.actions.push(Action::Menu(menu));
+        }
         const MIN: [u32; 5] = [0, 5, 15, 30, 60];
         let mut at = Self::pick(&MIN, v.cfg.rotate_min);
         if self.row_choice(x, &mut y, w, t!("Bytt bakgrunn automatisk", "Change wallpaper automatically"), t!("Går gjennom biblioteket.", "Goes through the library."), &[t!("Av", "Off"), "5 min", "15 min", "30 min", t!("1 time", "1 hour")], &mut at) {
@@ -1727,6 +1747,14 @@ impl Ui {
             if self.button(r(cx, cy, 120.0, 34.0), t!("Fjern", "Remove"), false) {
                 self.actions.push(Action::DropTools);
             }
+        }
+        let (cx, cy) = self.row(x, &mut y, w, 120.0, t!("Guiden", "The guide"), t!("Den korte innføringen fra første gang.", "The short introduction from the first time."));
+        if self.button(r(cx, cy, 120.0, 34.0), t!("Vis igjen", "Show again"), false) {
+            self.tour = Default::default();
+            self.tour.again = true;
+            self.focus = None;
+            self.turn(1.0);
+            v.cfg.tour = true;
         }
         let (cx, cy) = self.row(x, &mut y, w, 120.0, t!("Innstillinger og logg", "Settings and log"), t!("Loggen forteller hva som skjedde hvis noe ikke spiller.", "The log tells what happened if something won't play."));
         if self.button(r(cx, cy, 120.0, 34.0), t!("Åpne mappe", "Open folder"), false) {

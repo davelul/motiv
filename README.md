@@ -4,12 +4,15 @@ Levende bakgrunner på Windows 10 (1809 eller nyere) og Windows 11: video, GIF o
 
 Motiv het Nordlys til og med versjon 0.4. Første gang du starter Motiv, tar det over innstillinger, bibliotek, nedlastinger, Pixabay-nøkkel og oppstart med Windows. Den gamle `Nordlys.exe` kan du slette.
 
-**[Last ned Motiv 0.7.2](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: pakk ut zip-filen og start `Motiv.exe`. Programmet er ikke signert, så Windows kan vise en advarsel første gang.
+**[Last ned Motiv 0.7.3](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: pakk ut zip-filen og start `Motiv.exe`. Programmet er ikke signert, så Windows kan vise en advarsel første gang.
 
 ## Bruk
 
 Start `Motiv.exe`, og velg et motiv eller slipp dine egne filer inn i vinduet. Lukker du vinduet, fortsetter bakgrunnen. Ikonet ligger i systemstatusfeltet: det lyser når noe spiller, og er mørkt på pause.
 
+- **Guiden:** første gang viser Motiv fire korte steg: språk, bakgrunn, slik virker det, og fast plass på PC-en. Du kan hoppe over, og se den igjen under System.
+- **I Start-menyen:** Motiv kan legge en kopi av seg selv i `%LOCALAPPDATA%\Programs\Motiv` med snarvei i Start-menyen. Da kan du slette det du lastet ned. Slås av og på under System.
+- **Oppdatere:** start den nye `Motiv.exe`. Den gamle avslutter seg selv, og kopien i Start-menyen blir oppdatert.
 - **Språk:** norsk eller engelsk under System. Første gang følger det Windows.
 - **Innebygde motiver:** Rammer, Kveldshav, Morgen i skogen, Regn over byen, Hytta, Glør og Nordlys. De tegnes mens du ser på, så de gjentar seg ikke som en video. Du kan endre fart, farger og bildefrekvens. Har du fjernet noen, får du dem tilbake under System.
 - **Vær:** slå på under Vær og velg stedet ditt. Da kommer regn, snø, sludd, tåke og torden på bakgrunnen når det er meldt der du bor. Det legges oppå alt, også stillbilder. Vil du slippe det på én bakgrunn, slår du av «Vis været her» til høyre i biblioteket. «Regn over byen» har sitt eget vær og får ikke mer.
@@ -46,7 +49,7 @@ Start `Motiv.exe`, og velg et motiv eller slipp dine egne filer inn i vinduet. L
 - **Videoen hakker:** slå av Avspilling → Sparemodus for prosessoren. Under filnavnet står det om videoen dekodes på GPU eller CPU.
 - **Motivene eller været bruker for mye av skjermkortet:** sett Avspilling → Oppløsning til 75 % eller 50 %.
 - **To skjermsparere:** har du allerede en i Windows, starter den som har kortest ventetid. Slå av den ene.
-- **Fjerne programmet:** slå av «Start med Windows», avslutt, og slett exe-filen, `%APPDATA%\Motiv` og `%LOCALAPPDATA%\Motiv` (nedlastinger og hurtiglager, inkludert forhåndsvisninger, opptil 400 MB).
+- **Fjerne programmet:** slå av «Start med Windows» og «I Start-menyen», avslutt, og slett exe-filen, `%APPDATA%\Motiv`, `%LOCALAPPDATA%\Programs\Motiv` og `%LOCALAPPDATA%\Motiv` (nedlastinger og hurtiglager, inkludert forhåndsvisninger, opptil 400 MB).
 
 ## Nett og personvern
 
@@ -105,7 +108,8 @@ Filen havner i `target\release\Motiv.exe`. `--features split-screen` later som o
 | `config.rs` | Innstillinger (testet) |
 | `lang.rs` | Norsk og engelsk |
 | `adopt.rs` | Overgangen fra Nordlys |
-| `ui.rs`, `ui/explore.rs`, `ui/mood.rs`, `thumbs.rs` | Grensesnittet |
+| `ui.rs`, `ui/explore.rs`, `ui/mood.rs`, `ui/tour.rs`, `thumbs.rs` | Grensesnittet |
+| `install.rs` | Fast plass, snarvei og oppdatering av kopien |
 
 Navnetrekket er tegnet etter Bricolage Grotesque (SIL Open Font License).
 

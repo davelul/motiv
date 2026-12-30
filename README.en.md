@@ -2,12 +2,15 @@
 
 Living wallpapers for Windows 10 (1809 or later) and Windows 11: video, GIF, and motifs drawn live by your graphics card. Written in Rust, one exe file, nothing to install.
 
-**[Download Motiv 0.7.2](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: unpack the zip file and start `Motiv.exe`. The program is not signed, so Windows may show a warning the first time.
+**[Download Motiv 0.7.3](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: unpack the zip file and start `Motiv.exe`. The program is not signed, so Windows may show a warning the first time.
 
 ## Using it
 
 Start `Motiv.exe`, then pick a motif or drop your own files into the window. The wallpaper keeps playing when you close the window. The icon sits in the notification area: it glows while something plays and goes dark when paused.
 
+- **The guide:** the first time, Motiv shows four short steps: language, wallpaper, how it works, and a home on your PC. You can skip it, and see it again under System.
+- **In the Start menu:** Motiv can put a copy of itself in `%LOCALAPPDATA%\Programs\Motiv` with a shortcut in the Start menu. Then you can delete what you downloaded. Turn it on and off under System.
+- **Updating:** start the new `Motiv.exe`. The old one quits by itself, and the copy in the Start menu is updated.
 - **Language:** Norwegian or English, under System. The first time, it follows Windows.
 - **Built-in motifs:** Frames, Evening sea, Morning in the forest, Rain over the city, The cabin, Embers and Northern lights. They are drawn as you watch, so they don't repeat like a video. You can change speed, colours and frame rate. If you remove any, you can put them back under System.
 - **Weather:** turn it on under Weather and choose your place. Rain, snow, sleet, fog and thunder then appear on the wallpaper when they are forecast where you live. It goes on top of everything, still pictures too. To keep it off one wallpaper, turn off “Show the weather here” to the right in the library. “Rain over the city” has its own weather and gets no more.
@@ -44,7 +47,7 @@ Start `Motiv.exe`, then pick a motif or drop your own files into the window. The
 - **Video stutters:** turn off Playback → Processor saving mode. The text below the file name says whether video is decoded on the GPU or CPU.
 - **The motifs or the weather use too much of the graphics card:** set Playback → Resolution to 75% or 50%.
 - **Two screen savers:** if you already have one in Windows, the one with the shortest wait starts. Turn one of them off.
-- **Removing the program:** turn off “Start with Windows”, quit, and delete the exe file, `%APPDATA%\Motiv` and `%LOCALAPPDATA%\Motiv` (downloads and cache, including previews, up to 400 MB).
+- **Removing the program:** turn off “Start with Windows” and “In the Start menu”, quit, and delete the exe file, `%APPDATA%\Motiv`, `%LOCALAPPDATA%\Programs\Motiv` and `%LOCALAPPDATA%\Motiv` (downloads and cache, including previews, up to 400 MB).
 
 ## Network and privacy
 

@@ -14,6 +14,7 @@ mod gifs;
 mod gpu;
 mod gsync;
 mod http;
+mod install;
 mod lang;
 mod net;
 mod forecast;
@@ -78,6 +79,8 @@ const MSG_WAKE: u32 = WM_APP + 8;
 const MSG_CLIP: u32 = WM_APP + 9;
 /// Svar fra skjermdriveren
 const MSG_GSYNC: u32 = WM_APP + 10;
+/// Hvilken versjon er du? Utgaver før 0.7.3 svarer 0.
+const MSG_VERSION: u32 = WM_APP + 11;
 
 const T_CHECK: usize = 1;
 const T_TICK: usize = 2;
@@ -146,6 +149,8 @@ struct App {
     battery: bool,
     settings: Option<SettingsWindow>,
     autostart: bool,
+    /// Ligger Motiv i Start-menyen?
+    installed: bool,
     rotate_at: Option<Instant>,
     /// Forsøk igjen på å finne skrivebordet rett etter innlogging
     host_tries: u32,
@@ -828,6 +833,7 @@ fn open_settings() {
             app(|a| {
                 a.settings = Some(SettingsWindow { ui, speaker: None, thumbs: thumbs::Thumbs::start(a.main, MSG_THUMB), pictures: HashMap::new() });
                 a.autostart = sys::autostart();
+                a.installed = install::installed();
                 a.want_thumbs();
             });
             let _ = ShowWindow(hwnd, SW_SHOW);
@@ -893,12 +899,47 @@ fn perform(a: Action) {
         }
         Action::OpenLibrary => open_folder(sys::library_dir()),
         Action::Quit => quit(),
-        Action::Restart => {
-            // Den nye venter til denne er helt borte.
-            let after = format!("--after={}", std::process::id());
-            match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(after).spawn()) {
-                Ok(_) => quit(),
-                Err(e) => log!("kunne ikke starte på nytt: {e}"),
+        Action::Restart => restart(),
+        Action::Menu(on) => {
+            let r = if on { install::install() } else { Ok(install::uninstall()) };
+            if let Err(e) = r {
+                log!("kunne ikke legge Motiv i Start-menyen: {e}");
+            }
+            app(|a| {
+                a.installed = install::installed();
+                a.autostart = sys::autostart();
+                a.repaint();
+            });
+        }
+        Action::Settle { menu, auto } => {
+            if menu != install::installed() {
+                let r = if menu { install::install() } else { Ok(install::uninstall()) };
+                if let Err(e) = r {
+                    log!("kunne ikke legge Motiv i Start-menyen: {e}");
+                    let why = t!("Fikk ikke kopiert Motiv til programmappen. Prøv igjen, eller slå av det øverste valget.", "Couldn't copy Motiv to the programs folder. Try again, or turn off the first choice.");
+                    app(|a| {
+                        if let Some(s) = &mut a.settings {
+                            s.ui.tour.problem = Some(why.into());
+                        }
+                        a.repaint();
+                    });
+                    return;
+                }
+            }
+            if auto != sys::autostart() {
+                sys::set_autostart(auto);
+            }
+            app(|a| {
+                a.cfg.tour = false;
+                a.autostart = sys::autostart();
+                a.installed = install::installed();
+                if let Some(s) = &mut a.settings {
+                    s.ui.finish();
+                }
+                a.changed();
+            });
+            if install::away() {
+                restart();
             }
         }
         Action::Open(url) => {
@@ -938,6 +979,15 @@ fn perform(a: Action) {
                 a.repaint();
             });
         }
+    }
+}
+
+/// Den nye venter til denne er helt borte.
+fn restart() {
+    let after = format!("--after={}", std::process::id());
+    match std::process::Command::new(install::home()).arg(after).spawn() {
+        Ok(_) => quit(),
+        Err(e) => log!("kunne ikke starte på nytt: {e}"),
     }
 }
 
@@ -1135,6 +1185,7 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             return LRESULT(0);
         }
+        MSG_VERSION => return LRESULT(install::number(install::VERSION) as isize),
         WM_COPYDATA => {
             // En ny Motiv ble startet: åpne vinduet, og ta imot eventuelle filer.
             let d = &*(lp.0 as *const COPYDATASTRUCT);
@@ -1261,6 +1312,7 @@ unsafe extern "system" fn settings_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM)
                     infos: &infos,
                     thumbs: &mut s.pictures,
                     autostart: a.autostart,
+                    installed: a.installed,
                     explore: a.explore.get_or_insert_with(|| Explore::new(&mons)),
                     net: &mut a.net,
                     clipper: &mut a.clipper,
@@ -1525,6 +1577,16 @@ unsafe extern "system" fn saver_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) ->
     DefWindowProcW(h, m, wp, lp)
 }
 
+/// Er den Motiv som kjører nå, eldre enn denne?
+fn is_older() -> bool {
+    unsafe {
+        let Ok(h) = FindWindowW(MAIN, None) else { return false };
+        let mut n = 0usize;
+        // Svarer den ikke, lar vi den være.
+        SendMessageTimeoutW(h, MSG_VERSION, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 3000, Some(&mut n)).0 != 0 && (n as u32) < install::number(install::VERSION)
+    }
+}
+
 fn run() -> Result<()> {
     let started = Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1538,8 +1600,24 @@ fn run() -> Result<()> {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         // Kjører vi allerede? Si fra til den, og avslutt.
-        let _mutex = CreateMutexW(None, true, w!(r"Local\Motiv"))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        let mut lock = CreateMutexW(None, true, w!(r"Local\Motiv"))?;
+        let mut taken = GetLastError() == ERROR_ALREADY_EXISTS;
+        // En eldre utgave viker plassen for en nyere, så det holder å starte den nye.
+        if taken && is_older() {
+            if let Ok(h) = FindWindowW(MAIN, None) {
+                let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+            for _ in 0..100 {
+                let _ = CloseHandle(lock);
+                std::thread::sleep(Duration::from_millis(50));
+                lock = CreateMutexW(None, true, w!(r"Local\Motiv"))?;
+                taken = GetLastError() == ERROR_ALREADY_EXISTS;
+                if !taken {
+                    break;
+                }
+            }
+        }
+        if taken {
             if let Ok(h) = FindWindowW(MAIN, None) {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
                 let text: Vec<u16> = files.join("\n").encode_utf16().collect();
@@ -1553,11 +1631,14 @@ fn run() -> Result<()> {
         sys::log_open();
         log!("Motiv {}", env!("CARGO_PKG_VERSION"));
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        install::refresh();
         dark_menus();
         let own = std::fs::read(config_path()).ok().map(|b| Config::from_text(&String::from_utf8_lossy(&b)));
         let adopted = if own.is_none() { adopt::settings() } else { None };
         let first = adopted.is_some() || own.is_none();
+        let fresh = own.is_none() && adopted.is_none();
         let mut cfg = own.or(adopted).unwrap_or_default();
+        cfg.tour |= fresh;
         if !cfg.motifs {
             scenes::ALL.iter().for_each(|m| cfg.add(m.path));
             cfg.motifs = true;
@@ -1589,7 +1670,7 @@ fn run() -> Result<()> {
         APP.with(|a| {
             *a.borrow_mut() = Some(App {
                 main, cfg, engine, host: Host::Bottom, walls: Vec::new(), why: Vec::new(), scene: Scene::default(), away: false,
-                screen_off: false, battery: on_battery(), settings: None, autostart: false, rotate_at: None, host_tries: 15, explore: None, stage: None, net: None, clipper: None, trim: None, watching: false, trash: Vec::new(), forecast: Forecast::new(main, MSG_SKY), trial: None, saver: None, taskbar_created, lit: false, in_tray: false,
+                screen_off: false, battery: on_battery(), settings: None, autostart: false, installed: false, rotate_at: None, host_tries: 15, explore: None, stage: None, net: None, clipper: None, trim: None, watching: false, trash: Vec::new(), forecast: Forecast::new(main, MSG_SKY), trial: None, saver: None, taskbar_created, lit: false, in_tray: false,
             })
         });
         app(|a| a.arrange(true));

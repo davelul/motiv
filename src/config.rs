@@ -60,6 +60,8 @@ pub struct Config {
     pub language: Language,
     /// De innebygde motivene er lagt i biblioteket. Da kan de også fjernes for godt.
     pub motifs: bool,
+    /// Guiden for nye brukere er ikke fullført ennå
+    pub tour: bool,
     pub layout: Layout,
     pub pause_mode: PauseMode,
     pub cover_pct: u32,
@@ -101,6 +103,7 @@ impl Default for Config {
         Config {
             language: Language::Auto,
             motifs: false,
+            tour: false,
             layout: Layout::Same,
             pause_mode: PauseMode::Focus,
             cover_pct: 95,
@@ -209,6 +212,7 @@ impl Config {
         let _ = writeln!(s, "[app]");
         let _ = writeln!(s, "language={}", self.language.key());
         let _ = writeln!(s, "motifs={}", b(self.motifs));
+        let _ = writeln!(s, "tour={}", b(self.tour));
         let _ = writeln!(s, "layout={}", self.layout.key());
         let _ = writeln!(s, "pause={}", self.pause_mode.key());
         let _ = writeln!(s, "cover_pct={}", self.cover_pct);
@@ -283,6 +287,7 @@ impl Config {
                 "app" => match k {
                     "language" => c.language = Language::parse(v),
                     "motifs" => c.motifs = yes,
+                    "tour" => c.tour = yes,
                     "layout" => c.layout = Layout::parse(v),
                     "pause" => c.pause_mode = PauseMode::parse(v),
                     "cover_pct" => c.cover_pct = int(95, 30, 100),
@@ -376,6 +381,7 @@ mod tests {
     fn files_from_older_versions_get_the_new_things() {
         let c = Config::from_text("[app]\nlanguage=no\nmotifs=yes\nshared=a.mp4\n[wallpaper]\nfile=a.mp4\nspeed=1.50\nboost=60\n");
         assert!(c.fades && c.motion && c.sounds == 1);
+        assert!(!c.tour, "den som har brukt Motiv før, skal ikke møte guiden");
         assert!(!c.weather && c.saver_min == 0 && c.place.is_empty());
         assert!(c.library[0].look.seam && c.library[0].look.weather && c.library[0].look.boost == 60);
     }
