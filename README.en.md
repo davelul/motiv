@@ -2,7 +2,7 @@
 
 Living wallpapers for Windows 10 (1809 or later) and Windows 11: video, GIF, and motifs drawn live by your graphics card. Written in Rust, one exe file, nothing to install.
 
-**[Download Motiv 0.7.3](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: unpack the zip file and start `Motiv.exe`. The program is not signed, so Windows may show a warning the first time.
+**[Download Motiv 0.7.3](https://github.com/nullquack/motiv/raw/main/last-ned/Motiv.zip)**: unpack the zip file and start `Motiv.exe`. The program is not signed, so Windows may show a warning the first time.
 
 ## Using it
 

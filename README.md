@@ -4,7 +4,7 @@ Levende bakgrunner på Windows 10 (1809 eller nyere) og Windows 11: video, GIF o
 
 Motiv het Nordlys til og med versjon 0.4. Første gang du starter Motiv, tar det over innstillinger, bibliotek, nedlastinger, Pixabay-nøkkel og oppstart med Windows. Den gamle `Nordlys.exe` kan du slette.
 
-**[Last ned Motiv 0.7.3](https://github.com/davelul/motiv/raw/main/last-ned/Motiv.zip)**: pakk ut zip-filen og start `Motiv.exe`. Programmet er ikke signert, så Windows kan vise en advarsel første gang.
+**[Last ned Motiv 0.7.3](https://github.com/nullquack/motiv/raw/main/last-ned/Motiv.zip)**: pakk ut zip-filen og start `Motiv.exe`. Programmet er ikke signert, så Windows kan vise en advarsel første gang.
 
 ## Bruk
 
